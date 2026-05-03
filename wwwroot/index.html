@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Crawler Pipeline Dashboard</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card { border: 1px solid #ccc; padding: 15px; border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>System Dashboard</h1>
+  <div class="grid">
+    <div class="card">
+      <h3>Queue Status</h3>
+      <table id="queueTable">
+        <thead><tr><th>Handler</th><th>Status</th><th>Count</th><th>Action</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Recent Errors</h3>
+      <table id="errorTable">
+        <thead><tr><th>ID</th><th>Task</th><th>Handler</th><th>Error</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function loadStats() {
+      $.get('/api/system/stats', function(data) {
+        let rows = '';
+        data.forEach(function(row) {
+          rows += `<tr>
+            <td>${row.next_handler}</td>
+            <td>${row.status}</td>
+            <td>${row.count}</td>
+            <td>
+              <button onclick="toggleWorker('${row.next_handler}', 'pause')">Pause</button>
+              <button onclick="toggleWorker('${row.next_handler}', 'resume')">Resume</button>
+            </td>
+          </tr>`;
+        });
+        $('#queueTable tbody').html(rows);
+      });
+    }
+
+    function loadErrors() {
+      $.get('/api/system/errors', function(data) {
+        let rows = '';
+        data.forEach(function(e) {
+          rows += `<tr>
+            <td>${e.id}</td>
+            <td>${e.task_type}</td>
+            <td>${e.next_handler}</td>
+            <td>${e.last_error || ''}</td>
+          </tr>`;
+        });
+        $('#errorTable tbody').html(rows);
+      });
+    }
+
+    function toggleWorker(handler, action) {
+      $.post(`/api/system/workers/${encodeURIComponent(handler)}/toggle?action=${action}`, function() {
+        loadStats();
+      });
+    }
+
+    setInterval(function() { loadStats(); loadErrors(); }, 5000);
+    loadStats(); loadErrors();
+  </script>
+</body>
+</html>
+
